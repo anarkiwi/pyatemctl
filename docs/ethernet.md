@@ -1,0 +1,45 @@
+# Ethernet transport
+
+`pyatemctl.ethernet.Ethernet` opens a synchronous IPv4 session on UDP port 9910.
+Supply the switcher's address, including when Linux exposes a USB network link
+with a reachable switcher address. The transport uses the host routing table.
+Use a trusted control network. ATEM packets have no authentication or encryption.
+
+```python
+from pyatemctl.ethernet import Ethernet
+
+with Ethernet("192.168.10.240", timeout=5) as link:
+    first_fields = link.receive()
+```
+
+Entering the context performs the handshake and queues the first state packet.
+A call to `receive()` returns the concatenated field blocks from one in-order
+packet, or empty bytes for control traffic, a gap, a duplicate or a keepalive.
+Read until the `InCm` field to finish initial synchronization. Continue receiving
+while connected so that reliable packets are acknowledged. There is no
+background network worker. Use a single caller per session.
+
+`send(fields)` accepts up to 2035 bytes of complete ATEM fields in one packet.
+It waits for a transport acknowledgement while retaining incoming state for
+later reads. Verify the expected state change at the field layer. Acknowledgement
+alone only establishes delivery. A retry in the same session preserves the
+packet ID. If delivery remains uncertain, the transport closes the session.
+Reconnect and inspect actual state before deciding whether to send again,
+particularly for non-idempotent commands such as cuts.
+
+Each handshake and command has a monotonic deadline. A receive timeout signals
+an idle socket. An unexpected session ID or malformed datagram raises
+`ConnectionError`. Leave the context and reconnect to refresh state after
+protocol errors. The switcher assigns the live session ID after the handshake.
+The receiver acknowledges the highest contiguous packet, requests missing
+packets, buffers later packets and handles the 15-bit sequence wrap.
+
+## References
+
+- [OpenSwitcher UDP framing and handshake](https://docs.openswitcher.org/udptransport.html)
+- [ATEM packet encoding and initial synchronization](https://atem.julusian.dev/protocol)
+- [Sofie ATEM Connection transport](https://github.com/Sofie-Automation/sofie-atem-connection/blob/de1156fbf46bf8b6baf0c0f5fc62c0e42b187982/src/lib/atemSocketChild.ts) for packet ID wrap, retransmission and timing conventions
+
+The transport tests use simulated switcher datagrams. Confirm handshake,
+initial state and command readback with the intended model and firmware before
+use in production.

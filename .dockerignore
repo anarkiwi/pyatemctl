@@ -1,0 +1,7 @@
+*
+!LICENSE*
+!README.md
+!pyproject.toml
+!pyatemctl
+!tests
+**/__pycache__
