@@ -171,3 +171,15 @@ def test_usb(tmp_path, monkeypatch, capsys):
     address.pop("address")
     with pytest.raises(RuntimeError):
         usb.peer()
+
+
+def test_keyer_state_and_command():
+    """Only target the Mini's first upstream keyer, preserving downstream status."""
+    unit = connected(packet("KeOn", 0, 0, 1, 0) + packet("DskS", 0, 0, 1, 1), packet("KeOn", 0, 0, 0, 0))
+    with pytest.raises(RuntimeError):
+        unit.upstream_key(False)
+    state = unit.receive()
+    assert state["upstream_key"] and not state["downstream_key"]
+    unit.upstream_key(False)
+    assert not state["upstream_key"]
+    unit.transport.send.assert_called_once_with(packet("CKOn", 0, 0, 0, 0))
