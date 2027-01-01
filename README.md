@@ -1,6 +1,6 @@
 # pyatemctl
 
-Linux CLI and Python library for the Blackmagic ATEM Mini Pro ISO. Requires Python 3.12+ and iproute2 for USB discovery.
+Linux CLI and Python library for the Blackmagic ATEM Mini Pro ISO. Requires Python 3.12+ and iproute2 for USB discovery. Ethernet capture requires FFmpeg with SRT support.
 
 ```sh
 pip install pyatemctl
@@ -8,6 +8,7 @@ pyatemctl devices
 pyatemctl doctor
 pyatemctl status
 pyatemctl watch --count 10
+pyatemctl capture --host switcher.example --seconds 30 take.mkv
 ```
 
 Follow the [USB setup guide](https://github.com/anarkiwi/pyatemctl/blob/main/docs/usb.md) to configure the switcher's USB network link. Select a device with `--usb PORT` or supply `--host HOST`. Output is JSON, with one line per watch packet.

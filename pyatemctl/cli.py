@@ -6,8 +6,9 @@ import socket
 import subprocess
 import sys
 import time
+from pathlib import Path
 
-from . import firmware, usb, network
+from . import firmware, usb, network, receiver
 from .ethernet import Ethernet
 from .switcher import MODES, Switcher
 
@@ -64,6 +65,15 @@ def add_commands(parser):
     )
     firmware.add_commands(sub)
     network.add_commands(sub)
+    capture = sub.add_parser("capture", help="record program via local SRT")
+    capture.add_argument("--host", required=True)
+    capture.add_argument("--seconds", required=True, type=int)
+    capture.add_argument("--port", default=9000, type=int)
+    capture.add_argument("--bitrate", default=9000000, type=int)
+    capture.add_argument("path", type=Path)
+    capture.set_defaults(
+        run=lambda a: receiver.capture(a.host, a.path, a.seconds, port=a.port, bitrate=a.bitrate)
+    )
     for name in (
         "status",
         "doctor",
