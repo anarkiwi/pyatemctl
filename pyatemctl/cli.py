@@ -46,6 +46,7 @@ def _control(switcher, args):
         "macro": lambda: switcher.macro(None if args.index == "stop" else int(args.index)),
         "video-mode": lambda: switcher.video_mode(args.mode),
         "black": lambda: switcher.black(args.action == "on"),
+        "upstream-key": lambda: switcher.upstream_key(args.action == "on"),
         "stream": lambda: switcher.streaming(args.action == "start"),
     }
     if args.command in ("program", "preview", "aux"):
@@ -86,6 +87,7 @@ def add_commands(parser):
         "record",
         "macro",
         "black",
+        "upstream-key",
         "stream",
         "video-mode",
     ):
@@ -105,7 +107,7 @@ def add_commands(parser):
             cmd.add_argument("--iso", action=argparse.BooleanOptionalAction)
         if name == "macro":
             cmd.add_argument("index", help="zero-based index or stop")
-        if name == "black":
+        if name in ("black", "upstream-key"):
             cmd.add_argument("action", choices=("on", "off"))
         if name == "video-mode":
             cmd.add_argument("mode", choices=MODES.values())

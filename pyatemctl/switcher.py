@@ -102,6 +102,10 @@ def _apply(state, key, raw):
         index, source = struct.unpack_from(">BxH", raw)
         if not index:
             state[{b"PrgI": "program", b"PrvI": "preview", b"AuxS": "aux"}[key]] = source
+    elif key == b"KeOn" and raw[:2] == bytes(2):
+        state["upstream_key"] = bool(raw[2])
+    elif key == b"DskS" and not raw[0]:
+        state["downstream_key"] = bool(raw[1])
     elif key == b"FtbS" and not raw[0]:
         state.update(black=bool(raw[1]), fading=bool(raw[2]))
     elif key == b"TrPs" and not raw[0]:
@@ -181,6 +185,12 @@ class Switcher:
             bytes(4),
             lambda s: s.get("program") == target and not s.get("transitioning"),
         )
+
+    def upstream_key(self, enabled: bool):
+        """Toggle the upstream keyer used for picture-in-picture and verify on-air state."""
+        if "upstream_key" not in self.state or self.state.get("transitioning"):
+            raise RuntimeError("Upstream keyer unavailable or transition active")
+        return self._set("CKOn", struct.pack(">2x?x", enabled), lambda s: s["upstream_key"] == enabled)
 
     def black(self, enabled: bool):
         """Fade to or from black without toggling a fade already in progress."""

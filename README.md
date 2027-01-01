@@ -16,6 +16,7 @@ Follow the [USB setup guide](https://github.com/anarkiwi/pyatemctl/blob/main/doc
 The following commands change live output or recording state. Check sources and media in `status` first.
 
 ```sh
+pyatemctl upstream-key off
 pyatemctl preview 2
 pyatemctl cut
 pyatemctl aux 10010
