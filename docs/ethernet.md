@@ -43,3 +43,31 @@ packets, buffers later packets and handles the 15-bit sequence wrap.
 The transport tests use simulated switcher datagrams. Confirm handshake,
 initial state and command readback with the intended model and firmware before
 use in production.
+
+## Provision an isolated control network
+
+Use the [USB link](usb.md) to read the built-in Ethernet MAC. The USB network
+adapter has its own MAC. Reserve an unused address on the target subnet first.
+Set MAC to the value of macAddress from the physical port.
+
+```sh
+pyatemctl network status
+pyatemctl network configure --mac "$MAC" --static 192.0.2.4/24
+pyatemctl network configure --mac "$MAC" --static 192.0.2.4/24 --apply
+pyatemctl network status --host 192.0.2.4
+pyatemctl doctor --host switcher.example
+pyatemctl status --host switcher.example
+```
+
+The static option clears the gateway and DNS servers. Use it only for local
+subnet control. Internet streaming and remote services require routing.
+Configuration uses USB even after Ethernet is active. It checks identity and
+idle state before writing and verifies stored configuration. Confirm the live
+link separately with network status over Ethernet. Check physicallyLinked,
+currentSpeedBps and activeConfig.address. A link-local address can indicate
+a missing DHCP server. To restore dynamic addressing on a DHCP network use
+`pyatemctl network configure --mac "$MAC" --dhcp --apply` over USB.
+
+Every CLI --host accepts an IPv4 address or DNS name. Resolution happens once
+per invocation. The CLI uses the selected address for UDP control and HTTP
+management without falling back to USB on connection failure.
