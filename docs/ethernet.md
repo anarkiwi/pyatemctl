@@ -71,3 +71,26 @@ a missing DHCP server. To restore dynamic addressing on a DHCP network use
 Every CLI --host accepts an IPv4 address or DNS name. Resolution happens once
 per invocation. The CLI uses the selected address for UDP control and HTTP
 management without falling back to USB on connection failure.
+
+## Capture program over SRT
+
+Install FFmpeg with libsrt on the receiver. Run the command on that machine,
+on a trusted private LAN where inbound UDP port 9000 is available.
+
+```sh
+pyatemctl capture --host switcher.example --seconds 30 take.mkv
+```
+
+The switcher sends the program feed to the IPv4 address routed to the switcher.
+Use --port for the UDP port and --bitrate for the requested encoder rate in
+bits per second. The default request is 9000000. Encoded size depends on content.
+FFmpeg saves video only in Matroska without transcoding. This path provides
+encoded presentation times. Use numbered stimuli to verify source frame identity.
+
+Reserve the switcher for the capture. Use an idle service with no key or
+authentication settings. The destination is temporary and local SRT is
+unencrypted. Record the original service settings before starting. The
+receiver stops streaming and restores the service on normal exit. If its
+control session drops, it reconnects once and checks the service before
+cleanup. After power loss, process termination or a network failure, check
+stream state and destination in ATEM Software Control before streaming again.

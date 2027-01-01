@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from ipaddress import IPv4Address
+
 import struct
 import time
+
+from .ethernet import Ethernet
 
 HEADER = struct.Struct(">H2x4s")
 MODES = dict(
@@ -113,11 +118,21 @@ class Switcher:
         self.timeout = timeout
         self.state = {"inputs": {}, "disks": {}}
         self.ready = False
+        self._service = None
 
     def receive(self):
         """Apply one ordered update. Ignore unknown fields and never log stream keys."""
         for key, raw in fields(self.transport.receive()):
             try:
+                if key == b"SRSU":
+                    name, url, key, low, high = struct.unpack(">64s512s512sII", raw)
+                    self._service = (
+                        name.partition(b"\0")[0],
+                        url.partition(b"\0")[0],
+                        key.partition(b"\0")[0],
+                        low,
+                        high,
+                    )
                 _apply(self.state, key, raw)
             except (IndexError, struct.error) as exc:
                 raise ValueError(f"Malformed field {key!r}") from exc
@@ -234,3 +249,47 @@ class Switcher:
         if mode not in modes:
             raise ValueError("Unknown video mode")
         return self._set("CVdM", struct.pack(">B3x", modes[mode]), lambda s: s.get("video_mode") == mode)
+
+    def _destination(self, service):
+        name, url, key, low, high = service
+        payload = struct.pack(">B64s512s512s3xII", 15, name, url, key, low, high)
+
+        self._set("CRSS", payload, lambda _: self._service == service)
+
+    def _restore_service(self, temporary, previous):
+        if self._service == previous and self.state["streaming"]["flags"] == 1:
+            return
+        if self._service != temporary or self.state["model"] != MINI_PRO_ISO:
+            raise RuntimeError("Streaming service changed externally. Inspect the switcher.")
+        if self.state["streaming"]["flags"] != 1:
+            self.transport.send(field("StrR", bytes(4)))
+            self._until(lambda s: s["streaming"]["flags"] == 1)
+        self._destination(previous)
+
+    @contextmanager
+    def local_stream(self, address, port, *, bitrate=9000000):
+        """Publish program to a private SRT listener, then restore the idle service."""
+        ip = IPv4Address(address)
+        if not ip.is_private or ip.is_loopback or ip.is_reserved or ip.is_unspecified or ip.is_multicast:
+            raise ValueError("Expected a local unicast SRT receiver address")
+        if not 1 <= port <= 65535 or not 0 < bitrate <= 0xFFFFFFFF:
+            raise ValueError("Invalid port or bitrate")
+        if not self._service or self.state.get("streaming", {}).get("flags") != 1:
+            raise RuntimeError("Require an idle streaming service")
+        previous = self._service
+        if previous[2]:
+            raise RuntimeError("Clear the configured streaming key before local capture")
+        url = f"srt://{ip}:{port}".encode("ascii")
+        temporary = (b"Local SRT", url, b"", bitrate, bitrate)
+        try:
+            self._destination(temporary)
+            self.streaming(True)
+            yield
+        finally:
+            try:
+                self._restore_service(temporary, previous)
+            except OSError:
+                with Ethernet(self.transport.host) as link:
+                    fresh = type(self)(link)
+                    fresh.sync()
+                    Switcher._restore_service(fresh, temporary, previous)
