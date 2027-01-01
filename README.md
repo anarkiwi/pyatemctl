@@ -10,7 +10,7 @@ pyatemctl status
 pyatemctl watch --count 10
 ```
 
-Follow the [USB setup guide](https://github.com/anarkiwi/pyatemctl/blob/main/docs/usb.md) to configure the switcher's USB network link. Select a device with `--usb PORT` or supply `--host IP`. Output is JSON, with one line per watch packet.
+Follow the [USB setup guide](https://github.com/anarkiwi/pyatemctl/blob/main/docs/usb.md) to configure the switcher's USB network link. Select a device with `--usb PORT` or supply `--host HOST`. Output is JSON, with one line per watch packet.
 
 The following commands change live output or recording state. Check sources and media in `status` first.
 
@@ -22,7 +22,7 @@ pyatemctl record start --filename take01 --iso
 pyatemctl record stop
 ```
 
-Use `pyatemctl --help` for transitions, streaming, macros and video modes. See [transport](https://github.com/anarkiwi/pyatemctl/blob/main/docs/ethernet.md) and [experimental firmware maintenance](https://github.com/anarkiwi/pyatemctl/blob/main/docs/firmware.md).
+Use `pyatemctl --help` for transitions, streaming, macros and video modes. See [Ethernet setup and transport](https://github.com/anarkiwi/pyatemctl/blob/main/docs/ethernet.md) and [experimental firmware maintenance](https://github.com/anarkiwi/pyatemctl/blob/main/docs/firmware.md).
 
 ```python
 from pyatemctl import usb

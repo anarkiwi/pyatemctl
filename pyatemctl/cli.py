@@ -2,11 +2,12 @@
 
 import argparse
 import json
+import socket
 import subprocess
 import sys
 import time
 
-from . import firmware, usb
+from . import firmware, usb, network
 from .ethernet import Ethernet
 from .switcher import MODES, Switcher
 
@@ -55,14 +56,14 @@ def _control(switcher, args):
     return handlers[args.command]()
 
 
-def main(argv=None):
-    """Run one command, printing JSON to stdout and failures to stderr."""
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_commands(parser):
+    """Attach the CLI to an existing parser. Call dispatch on its parsed namespace."""
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("devices", help="enumerate attached USB switchers").set_defaults(
         run=lambda _: usb.devices()
     )
     firmware.add_commands(sub)
+    network.add_commands(sub)
     for name in (
         "status",
         "doctor",
@@ -81,7 +82,7 @@ def main(argv=None):
         cmd = sub.add_parser(name)
         cmd.set_defaults(run=_live)
         target = cmd.add_mutually_exclusive_group()
-        target.add_argument("--host", help="explicit switcher IPv4 address")
+        target.add_argument("--host", help="switcher hostname or IPv4 address")
         target.add_argument("--usb", help="USB port from devices (default: unique switcher)")
         if name in ("program", "preview", "aux"):
             cmd.add_argument("source", type=int)
@@ -98,8 +99,13 @@ def main(argv=None):
             cmd.add_argument("action", choices=("on", "off"))
         if name == "video-mode":
             cmd.add_argument("mode", choices=MODES.values())
-    args = parser.parse_args(argv)
+
+
+def dispatch(args):
+    """Run one parsed command, printing JSON to stdout and failures to stderr."""
     try:
+        if getattr(args, "host", None):
+            args.host = socket.gethostbyname(args.host)
         result = args.run(args)
         if result is not None:
             print(json.dumps(result, sort_keys=True))
@@ -107,6 +113,13 @@ def main(argv=None):
         print(exc, file=sys.stderr)
         return 1
     return 0
+
+
+def main(argv=None):
+    """Parse and run the standalone CLI."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_commands(parser)
+    return dispatch(parser.parse_args(argv))
 
 
 if __name__ == "__main__":
